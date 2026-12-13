@@ -1,0 +1,109 @@
+.bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--topbar-h);
+  display: flex;
+  align-items: center;
+  gap: var(--gap-lg);
+  padding: 0 12px;
+  background: linear-gradient(180deg, rgba(8, 14, 22, 0.97), rgba(12, 20, 32, 0.9));
+  border-bottom: 1px solid var(--panel-border);
+  z-index: 10;
+}
+
+.nation {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 200px;
+}
+.nationText {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+.nationName {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+}
+.gov {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.stats {
+  display: flex;
+  gap: 18px;
+  flex: 1;
+  overflow: hidden;
+}
+.stat {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.icon {
+  font-size: 18px;
+}
+.values {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+}
+.value {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.sub {
+  font-size: 11px;
+  color: var(--text-dim);
+  max-width: 130px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.good {
+  color: var(--good);
+}
+.bad {
+  color: var(--bad);
+}
+
+.right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.date {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  min-width: 130px;
+  text-align: right;
+}
+.speeds {
+  display: flex;
+  gap: 3px;
+}
+.speedBtn {
+  width: 28px;
+  height: 28px;
+  border-radius: 5px;
+  border: 1px solid var(--btn-border);
+  background: var(--btn-bg);
+  cursor: pointer;
+  font-weight: 700;
+}
+.speedBtn:hover {
+  background: var(--btn-bg-hover);
+}
+.activeSpeed {
+  background: var(--accent);
+  color: #1b1405;
+}
+.paused {
+  background: var(--bad);
+}

@@ -1,0 +1,64 @@
+:root {
+  --bg: #0b1420;
+  --panel-bg: rgba(14, 22, 34, 0.94);
+  --panel-bg-solid: #101a28;
+  --panel-border: rgba(170, 190, 220, 0.16);
+  --panel-header: rgba(255, 255, 255, 0.04);
+  --text: #e6ecf3;
+  --text-dim: #93a3b8;
+  --text-faint: #64748b;
+  --accent: #e2b94a;
+  --accent-strong: #f5cd5b;
+  --good: #5bd28a;
+  --bad: #ef5d4f;
+  --warn: #f0b84a;
+  --info: #6aa8ff;
+  --nuke: #d6f04a;
+  --btn-bg: rgba(255, 255, 255, 0.07);
+  --btn-bg-hover: rgba(255, 255, 255, 0.14);
+  --btn-border: rgba(255, 255, 255, 0.14);
+  --danger-bg: rgba(239, 93, 79, 0.18);
+  --radius: 8px;
+  --radius-sm: 5px;
+  --gap: 8px;
+  --gap-lg: 14px;
+  --shadow: 0 10px 32px rgba(0, 0, 0, 0.45);
+  --font: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+  --font-display: 'Bahnschrift', 'Segoe UI', system-ui, sans-serif;
+  --topbar-h: 52px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 14px;
+  user-select: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 4px;
+}
+
+input[type='range'] {
+  accent-color: var(--accent);
+  width: 100%;
+}
