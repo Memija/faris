@@ -61,23 +61,23 @@ export class MapRenderer {
       ctx.drawImage(this.terrain, 0, 0, GRID_W, GRID_H);
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
-      // Razor-sharp Natural Earth vector coastlines & lakes (zero pixel staircases!)
+      // Razor-sharp Natural Earth vector coastlines & lakes (consistent crisp screen-pixel thickness at all zoom levels)
       ctx.strokeStyle = 'rgba(8, 22, 38, 0.72)';
-      ctx.lineWidth = Math.max(0.45, 1.05 / cam.scale);
+      ctx.lineWidth = 1.4 / cam.scale;
       ctx.stroke(this.vectors ? this.vectors.land : coastPath(state.world));
       if (this.vectors) {
         ctx.strokeStyle = 'rgba(12, 42, 72, 0.65)';
-        ctx.lineWidth = Math.max(0.35, 0.85 / cam.scale);
+        ctx.lineWidth = 1.1 / cam.scale;
         ctx.stroke(this.vectors.lakes);
       }
       if (cam.scale >= 5 && this.borders) {
-        ctx.strokeStyle = 'rgba(0,0,0,0.2)';
-        ctx.lineWidth = 0.75 / cam.scale;
+        ctx.strokeStyle = 'rgba(0,0,0,0.18)';
+        ctx.lineWidth = 0.85 / cam.scale;
         ctx.stroke(this.borders.province);
       }
       if (this.borders) {
-        ctx.strokeStyle = 'rgba(15,18,26,0.88)';
-        ctx.lineWidth = Math.max(1.2, 1.5 + cam.scale * 0.035) / cam.scale;
+        ctx.strokeStyle = 'rgba(15,18,26,0.85)';
+        ctx.lineWidth = Math.min(3.2, 1.5 + cam.scale * 0.04) / cam.scale;
         ctx.stroke(this.borders.nation);
       }
       if (this.outline) {

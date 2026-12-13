@@ -75,7 +75,7 @@ export const BALANCE = {
   partySwitchStabilityCost: 6,
 
   /** Disasters */
-  disasterCheckChancePerDay: 0.055,
+  disasterCheckChancePerDay: 0.08,
   playerDisasterCooldownDays: 75,
   disasterReliefPpCost: 15,
   disasterReliefGdpShare: 0.004,
@@ -84,7 +84,7 @@ export const BALANCE = {
   maxCityTier: 5,
   tierUpgradeBaseCostModern: 4,
   tierUpgradeDays: 120,
-  buildingSlotsPerTier: 4,
+  buildingSlotsPerTier: 5,
 } as const;
 
 export const CITY_TIER_NAMES = ['', 'Town', 'City', 'Large City', 'Metropolis', 'Megacity'] as const;
