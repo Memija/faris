@@ -5,7 +5,7 @@ import { MilitaryPanel } from '../panels/MilitaryPanel';
 import { PoliticsPanel } from '../panels/PoliticsPanel';
 import { ResearchPanel } from '../panels/ResearchPanel';
 import { Panel } from '../components/Panel';
-import { usePlayer, useUi } from '../hooks/useStore';
+import { useGame, usePlayer, useUi } from '../hooks/useStore';
 import { uiStore, type TabId } from '../uiStore';
 import s from './hud.module.css';
 
@@ -21,11 +21,12 @@ const TABS: { id: TabId; icon: string; title: string; Component: () => ReactNode
 export function SideMenu() {
   const tab = useUi((u) => u.tab);
   const player = usePlayer();
+  const hasDisaster = useGame((state) => !!player && state.disasters.some((d) => d.nationTag === player.tag && !d.relieved));
   if (!player) return null;
   const active = TABS.find((t) => t.id === tab);
   const alerts: Partial<Record<TabId, boolean>> = {
     research: !player.researching,
-    politics: player.stability < 35,
+    politics: player.stability < 35 || !!hasDisaster,
   };
   return (
     <>

@@ -75,7 +75,7 @@ export function CityPanel({ city }: { city: City }) {
           const level = city.buildings[b.id] ?? 0;
           const reason = buildingBlockReason(city, b.id);
           return (
-            <Card key={b.id} title={<Row><span>{b.icon}</span><span style={{ flex: 1 }}>{b.name} <Muted>{level}/{b.maxLevel}</Muted></span><Button size="small" disabled={!!reason} title={reason ?? b.description} onClick={() => gameStore.run(constructBuilding, city.id, b.id)}>{reason ? '🔒' : `+ ${formatMoney(costs.buildings[b.id])}`}</Button></Row>}>
+            <Card key={b.id} title={<Row><span>{b.icon}</span><span style={{ flex: 1 }}>{b.name} <Muted>Lv {level}/{b.maxLevel}</Muted></span><Button size="small" disabled={!!reason} title={reason ?? b.description} onClick={() => gameStore.run(constructBuilding, city.id, b.id)}>{reason ? '🔒' : `${level > 0 ? '⬆ ' : '+ '}${formatMoney(costs.buildings[b.id])}`}</Button></Row>}>
               <Muted>{reason ? `${b.description} (${reason})` : b.description}</Muted>
             </Card>
           );

@@ -2,7 +2,7 @@ import { gameStore } from '../../engine/store';
 import { MAP_MODES } from '../../render/terrain';
 import { Button } from '../components/Button';
 import { useGame, useUi } from '../hooks/useStore';
-import { uiStore } from '../uiStore';
+import { clearSelection, uiStore } from '../uiStore';
 import s from './hud.module.css';
 
 export function MapModes() {
@@ -20,15 +20,28 @@ export function MapModes() {
 
 export function TargetingHint() {
   const targeting = useUi((u) => u.targeting);
-  if (!targeting) return null;
-  return (
-    <div className={s.targetHint}>
-      {targeting.nuclear ? '☢️ Select a target for the NUCLEAR strike' : '🚀 Select a missile target'}
-      <Button size="small" onClick={() => uiStore.set({ targeting: null })}>
-        Cancel (Esc)
-      </Button>
-    </div>
-  );
+  const selectedCount = useUi((u) => u.selectedUnits.length);
+  if (targeting) {
+    return (
+      <div className={s.targetHint}>
+        {targeting.nuclear ? '☢️ Select a target for the NUCLEAR strike' : '🚀 Select a missile target'}
+        <Button size="small" onClick={() => uiStore.set({ targeting: null })}>
+          Cancel (Esc)
+        </Button>
+      </div>
+    );
+  }
+  if (selectedCount > 0) {
+    return (
+      <div className={s.moveHint}>
+        🪖 {selectedCount} unit(s) selected — click anywhere on the map to move or attack
+        <Button size="small" onClick={clearSelection}>
+          Deselect (Esc)
+        </Button>
+      </div>
+    );
+  }
+  return null;
 }
 
 export function Toast() {

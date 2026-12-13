@@ -1,9 +1,10 @@
 import { formatMoney, formatPeople } from '../../core/format';
+import { BALANCE } from '../../data/balance';
 import { GOVERNMENTS } from '../../data/governments';
-import { declareWarOn, improveRelations, offerPeace, requestAlliance } from '../../engine/commands';
+import { declareWarOn, improveRelations, justifyWar, offerPeace, requestAlliance } from '../../engine/commands';
 import { areAllied, atWar, enemiesOf, opinionOf } from '../../engine/relations';
 import { gameStore } from '../../engine/store';
-import { acceptsPeace, isJustified, PEACE_TERM_LABELS } from '../../engine/systems/diplomacy';
+import { acceptsPeace, hasWarJustification, isJustified, PEACE_TERM_LABELS } from '../../engine/systems/diplomacy';
 import { isFullyOccupied, warScore } from '../../engine/systems/territory';
 import type { PeaceTerm } from '../../engine/types';
 import { Button } from '../components/Button';
@@ -28,6 +29,7 @@ export function DiplomacyPanel() {
       war,
       allied: areAllied(state, player.tag, target),
       opinion: opinionOf(state, target, player.tag),
+      hasWarGoal: hasWarJustification(state, player.tag, target),
       justified: isJustified(state, player.tag, target),
       score: war ? warScore(state, player.tag, target) : 0,
       fullyOccupied: war && isFullyOccupied(state, target),
@@ -80,8 +82,21 @@ export function DiplomacyPanel() {
             <Card title="Actions">
               <Button size="small" onClick={() => gameStore.run(improveRelations, info.n.tag)}>🤝 Improve relations (+15)</Button>
               <Button size="small" disabled={info.allied} onClick={() => gameStore.run(requestAlliance, info.n.tag)}>📜 Propose alliance (needs opinion ≥ 40)</Button>
-              <Button size="small" variant="danger" onClick={() => gameStore.run(declareWarOn, info.n.tag)}>
-                ⚔️ Declare war {info.justified ? '(justified)' : `(-${GOVERNMENTS[player.government].warDeclarationPenalty} stability)`}
+              <Button
+                size="small"
+                variant={info.hasWarGoal ? 'primary' : 'default'}
+                disabled={info.hasWarGoal || player.politicalPower < BALANCE.justifyWarCost}
+                onClick={() => gameStore.run(justifyWar, info.n.tag)}
+              >
+                {info.hasWarGoal ? '✅ War Goal Justified (0 stability loss)' : `📜 Justify War Goal (${BALANCE.justifyWarCost} PP)`}
+              </Button>
+              <Button
+                size="small"
+                variant="danger"
+                disabled={player.politicalPower < BALANCE.declareWarCost}
+                onClick={() => gameStore.run(declareWarOn, info.n.tag)}
+              >
+                ⚔️ Declare War ({BALANCE.declareWarCost} PP) {info.justified ? '· justified' : `· -${GOVERNMENTS[player.government].warDeclarationPenalty} stability`}
               </Button>
               {info.n.alliance && <Muted>⚠️ All members of the {info.n.alliance} will defend them.</Muted>}
             </Card>

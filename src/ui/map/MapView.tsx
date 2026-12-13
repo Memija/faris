@@ -36,14 +36,14 @@ function targetingInfo(): RenderUi['targeting'] {
 function playerUnitsInRect(cam: Camera, vp: Viewport, x0: number, y0: number, x1: number, y1: number): number[] {
   const state = gameStore.state;
   if (!state?.player) return [];
-  const pad = Math.max(7, Math.min(16, cam.scale * 0.48));
+  const pad = Math.max(14, Math.min(30, cam.scale * 1.05));
   const [minX, maxX] = [Math.min(x0, x1) - pad, Math.max(x0, x1) + pad];
   const [minY, maxY] = [Math.min(y0, y1) - pad, Math.max(y0, y1) + pad];
   return state.units
     .filter((u) => {
       if (u.owner !== state.player) return false;
       const p = unitPosition(u);
-      const sp = worldToScreen(cam, vp, p.x, p.y - (UNITS[u.type].domain === 'air' ? 0.35 : 0));
+      const sp = worldToScreen(cam, vp, p.x, p.y - (UNITS[u.type].domain === 'air' ? 0.22 : 0));
       return sp.x >= minX && sp.x <= maxX && sp.y >= minY && sp.y <= maxY;
     })
     .map((u) => u.id);
@@ -99,6 +99,11 @@ export function MapView() {
       if (hits.length && (!sameStack || shift)) {
         const selected = shift ? [...new Set([...ui.selectedUnits, ...hits])] : hits;
         uiStore.set({ selectedUnits: selected, selectedProvince: null });
+        return;
+      }
+      // If units are already selected and you click somewhere else on the map, move them there!
+      if (ui.selectedUnits.length > 0 && !sameStack) {
+        gameStore.run(orderMove, ui.selectedUnits, tile);
         return;
       }
       const pid = state.world.province[tile];

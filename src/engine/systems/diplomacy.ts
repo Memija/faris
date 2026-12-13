@@ -1,4 +1,5 @@
 import { chance } from '../../core/random';
+import { BALANCE } from '../../data/balance';
 import { GOVERNMENTS } from '../../data/governments';
 import { logEvent } from '../events';
 import { aliveNations, capitalOf } from '../queries';
@@ -13,9 +14,33 @@ export const PEACE_TERM_LABELS: Record<PeaceTerm, string> = {
   annex: 'Annex Completely',
 };
 
-/** Is declaring war on `target` justified (they hate us or attack our friends)? */
+/** Has `attacker` explicitly justified a war goal on `target`? */
+export const hasWarJustification = (state: GameState, attacker: string, target: string) =>
+  (state.nations[attacker]?.justifications[target] ?? 0) > state.day;
+
+/** Is declaring war on `target` justified (war goal, mutual hostility, or defending allies)? */
 export function isJustified(state: GameState, attacker: string, target: string) {
-  return opinionOf(state, target, attacker) <= -40 || enemiesOf(state, target).some((e) => areAllied(state, e, attacker));
+  return (
+    hasWarJustification(state, attacker, target) ||
+    opinionOf(state, target, attacker) <= -40 ||
+    enemiesOf(state, target).some((e) => areAllied(state, e, attacker))
+  );
+}
+
+/** Creates an explicit war justification (removes stability penalty on war declaration). */
+export function justifyWarGoal(state: GameState, attacker: string, target: string) {
+  const a = state.nations[attacker];
+  const t = state.nations[target];
+  if (!a || !t) return;
+  a.justifications[target] = state.day + BALANCE.justifyWarValidDays;
+  changeOpinion(state, target, attacker, -25);
+  logEvent(
+    state,
+    `📜 ${a.name} justified a war goal against ${t.name}!`,
+    'war',
+    [attacker, target],
+    t.capitalCity !== null ? state.cities[t.capitalCity].tile : undefined,
+  );
 }
 
 export function declareWar(state: GameState, attacker: string, target: string) {
@@ -30,6 +55,7 @@ export function declareWar(state: GameState, attacker: string, target: string) {
   if (a.overlord === target) a.overlord = null;
 
   const justified = isJustified(state, attacker, target);
+  delete a.justifications[target];
   const sideA = [a, ...warCoalition(state, attacker)].filter((n) => !areAllied(state, n.tag, target));
   const sideB = [t, ...warCoalition(state, target)].filter((n) => !areAllied(state, n.tag, attacker));
   for (const x of sideA) {

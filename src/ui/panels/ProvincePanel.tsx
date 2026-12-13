@@ -1,12 +1,15 @@
 import { formatMoney, formatPeople } from '../../core/format';
 import { tileLat } from '../../core/grid';
-import { CITY_TIER_NAMES } from '../../data/balance';
+import { BALANCE, CITY_TIER_NAMES } from '../../data/balance';
 import { BIOMES, BIOME_ORDER } from '../../data/biomes';
-import { cityDisplayName } from '../../engine/queries';
+import { DISASTERS } from '../../data/disasters';
+import { sendDisasterRelief } from '../../engine/commands';
+import { cityDisplayName, cityEffect } from '../../engine/queries';
+import { gameStore } from '../../engine/store';
 import { isSnowTile, monthOf, seasonAt } from '../../engine/systems/seasons';
 import { provinceOutput } from '../../engine/systems/stats';
 import { Button } from '../components/Button';
-import { NationBadge, Row, Section } from '../components/Layout';
+import { Card, Muted, NationBadge, Row, Section } from '../components/Layout';
 import { Stat } from '../components/Stat';
 import { useGame } from '../hooks/useStore';
 import { uiStore } from '../uiStore';
@@ -28,12 +31,34 @@ export function ProvincePanel({ provinceId }: { provinceId: number }) {
       snow: isSnowTile(state.world.kind[p.center], state.world.biome[p.center], p.center, month),
       output: provinceOutput(state, p),
       isPlayers: !!state.player && p.controller === state.player,
+      disaster: state.disasters.find((d) => d.provinceId === provinceId) ?? null,
+      day: state.day,
+      playerPp: state.player ? state.nations[state.player]?.politicalPower ?? 0 : 0,
+      railBonus: city ? Math.round(cityEffect(city, 'moveSpeed') * 100) : 0,
     };
   });
   if (!info) return null;
-  const { p, city } = info;
+  const { p, city, disaster } = info;
+  const disasterDef = disaster ? DISASTERS[disaster.defId] : null;
   return (
     <>
+      {disaster && disasterDef && (
+        <Card title={`${disasterDef.icon} ${disasterDef.name}`}>
+          <Muted>
+            {disaster.category === 'natural' ? 'Natural disaster' : 'Man-made disaster'} · {Math.max(1, disaster.endDay - info.day)} days left. {disasterDef.description}
+          </Muted>
+          {info.isPlayers && (
+            <Button
+              size="small"
+              variant="primary"
+              disabled={disaster.relieved || info.playerPp < BALANCE.disasterReliefPpCost}
+              onClick={() => gameStore.run(sendDisasterRelief, disaster.id)}
+            >
+              {disaster.relieved ? '✅ Relief deployed' : `🚑 Send Relief (${BALANCE.disasterReliefPpCost} PP)`}
+            </Button>
+          )}
+        </Card>
+      )}
       <Section title={info.cityName ? `${info.cityName} (${CITY_TIER_NAMES[city!.tier]})` : `Province of ${p.region}`}>
         {info.owner && (
           <Row>
@@ -46,6 +71,7 @@ export function ProvincePanel({ provinceId }: { provinceId: number }) {
         <Stat label="Terrain" value={`${info.biome.name}${info.snow ? ' ❄️' : ''}`} />
         <Stat label="Season" value={info.season} />
         <Stat label="Defense bonus" value={`+${Math.round(info.biome.defense * 100)}%`} />
+        {info.railBonus > 0 && <Stat label="🚆 Rail speed bonus" value={`+${info.railBonus}%`} tone="good" />}
         <Stat label="Population" value={formatPeople(p.population)} />
         <Stat label="Economic output" value={`${formatMoney(info.output)}/yr`} />
         {p.devastation > 0.02 && <Stat label="Devastation" value={`${Math.round(p.devastation * 100)}%`} tone="bad" />}

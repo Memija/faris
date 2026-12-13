@@ -1,4 +1,5 @@
 import { BALANCE } from '../../data/balance';
+import { DIFFICULTIES } from '../../data/difficulty';
 import { getModifier } from '../modifiers';
 import { normalizedGdp, unitUpkeep } from '../costs';
 import { emptyStats } from '../nationFactory';
@@ -60,14 +61,19 @@ export function refreshAllStats(state: GameState) {
     n.stats.unitCount++;
     n.stats.militaryUpkeep += unitUpkeep(state, u.type);
   }
+  const diff = DIFFICULTIES[state.difficulty];
   for (const n of Object.values(nations)) {
     if (!n.alive) continue;
+    const isPlayer = n.tag === state.player;
     const s = n.stats;
     s.avgCrime = s.cities ? (crimeSum.get(n.tag) ?? 0) / s.cities : 0;
-    s.income = s.gdp * n.taxRate * (1 + getModifier(n, 'taxEfficiency'));
+    s.income = s.gdp * n.taxRate * (1 + getModifier(n, 'taxEfficiency')) * (isPlayer ? diff.playerIncome : diff.aiIncome);
     s.civilianSpending = s.gdp * Math.max(0.05, BALANCE.baseCivilianSpending + getModifier(n, 'civilianSpending'));
     s.interest = n.debt * interestRate(n);
-    s.researchPerDay = researchPerDay(state, n, labs.get(n.tag) ?? 0);
+    s.researchPerDay = researchPerDay(state, n, labs.get(n.tag) ?? 0) * (isPlayer ? diff.playerResearch : 1);
+    s.politicalPowerPerDay =
+      Math.max(0.5, (BALANCE.politicalPowerBasePerDay + getModifier(n, 'politicalPower')) * (0.6 + (n.stability / 100) * 0.8)) *
+      (isPlayer ? diff.playerPp : 1);
     const avgBonus = s.cities ? (manpowerBonus.get(n.tag) ?? 0) / s.cities : 0;
     s.manpowerCap = s.population * Math.max(0.005, getModifier(n, 'manpowerRate')) * (1 + avgBonus);
     s.gdpGrowth = computeGdpGrowth(state, n);

@@ -29,7 +29,7 @@ export function UnitsPanel({ unitIds }: { unitIds: number[] }) {
         </Button>
       )}
       <Section title={`${units.length} unit(s) selected`}>
-        <Muted>Right-click on the map to move. Land units crossing the sea board transport ships.</Muted>
+        <Muted>Click anywhere on the map (or right-click) to move / attack. Land units crossing the sea turn into 3D transport ships.</Muted>
         {units.slice(0, 40).map(({ u, embarked }) => (
           <Card key={u.id} title={<Row><span>{embarked ? '🚤' : UNITS[u.type].icon}</span><span style={{ flex: 1 }}>{UNITS[u.type].name}{embarked ? ' (at sea)' : ''}</span><Muted>{u.path.length ? '➡️ moving' : 'idle'}</Muted></Row>}>
             <Bar value={u.hp} />

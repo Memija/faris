@@ -1,6 +1,7 @@
 import { clamp, hexToRgb, mixRgb, rgbToHex } from '../../core/math';
 import { chance, pick, rand } from '../../core/random';
 import { BALANCE } from '../../data/balance';
+import { DIFFICULTIES } from '../../data/difficulty';
 import { GOVERNMENTS } from '../../data/governments';
 import type { GovernmentId } from '../../data/types';
 import { UNITS } from '../../data/units';
@@ -30,6 +31,7 @@ export function computeStabilityTarget(state: GameState, n: Nation): number {
   let hospitals = 0;
   for (const city of state.cities) if (state.provinces[city.province].owner === n.tag) hospitals += cityEffect(city, 'stability');
   s += Math.min(8, hospitals);
+  if (n.tag === state.player) s += DIFFICULTIES[state.difficulty].playerStability;
   return clamp(s, 0, 100);
 }
 

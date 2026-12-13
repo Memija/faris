@@ -1,14 +1,18 @@
-import { GRID_H, GRID_W, deltaX, tileLat, tileX, tileY } from '../core/grid';
-import { hexToRgb, rgbToCss, shadeHex } from '../core/math';
-import { BUILDINGS, type BuildingId } from '../data/buildings';
-import { TRANSPORT_ICON, UNITS } from '../data/units';
+import { GRID_H, GRID_W, deltaX, tileAt, tileDistance, tileLat, tileX, tileY } from '../core/grid';
+import { shadeHex } from '../core/math';
+import type { BuildingId } from '../data/buildings';
+import { DISASTERS } from '../data/disasters';
+import { LAKES, lakeCenter } from '../data/lakes';
+import { UNITS } from '../data/units';
 import { isEmbarked } from '../engine/systems/movement';
 import { monthOf } from '../engine/systems/seasons';
 import type { City, GameState, Unit } from '../engine/types';
 import { buildBorderPaths, coastPath, computeLabels, provinceOutline, type BorderPaths, type NationLabel } from './borders';
 import { nearestCopyX, tileCenter, visibleRange, worldToScreen, type Camera, type Viewport } from './camera';
 import { LifeLayer } from './life';
+import { drawBuilding3D, drawCityCore3D, drawUnit3D } from './models3d';
 import { paintTerrain, type MapMode } from './terrain';
+import { ensureVectorMap, type VectorMap } from './vectorMap';
 
 export interface RenderUi {
   mapMode: MapMode;
@@ -40,28 +44,40 @@ export class MapRenderer {
   private labelsVersion = -1;
   private outline: { pid: number; path: Path2D } | null = null;
   private life = new LifeLayer();
+  private vectors: VectorMap | null = null;
 
   render(ctx: CanvasRenderingContext2D, state: GameState, cam: Camera, vp: Viewport, ui: RenderUi, dpr: number, time: number, dt: number) {
+    this.vectors = ensureVectorMap(() => {
+      this.terrainKey = '';
+    });
     this.refreshCaches(state, ui);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = '#10243d';
+    ctx.fillStyle = '#0b1d36';
     ctx.fillRect(0, 0, vp.width, vp.height);
 
     this.forEachCopy(ctx, cam, vp, dpr, () => {
-      ctx.imageSmoothingEnabled = false;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(this.terrain, 0, 0, GRID_W, GRID_H);
       ctx.lineJoin = 'round';
-      ctx.strokeStyle = 'rgba(10,20,30,0.55)';
-      ctx.lineWidth = Math.max(0.6, 1.1 / cam.scale);
-      ctx.stroke(coastPath(state.world));
+      ctx.lineCap = 'round';
+      // Razor-sharp Natural Earth vector coastlines & lakes (zero pixel staircases!)
+      ctx.strokeStyle = 'rgba(8, 22, 38, 0.72)';
+      ctx.lineWidth = Math.max(0.45, 1.05 / cam.scale);
+      ctx.stroke(this.vectors ? this.vectors.land : coastPath(state.world));
+      if (this.vectors) {
+        ctx.strokeStyle = 'rgba(12, 42, 72, 0.65)';
+        ctx.lineWidth = Math.max(0.35, 0.85 / cam.scale);
+        ctx.stroke(this.vectors.lakes);
+      }
       if (cam.scale >= 5 && this.borders) {
-        ctx.strokeStyle = 'rgba(0,0,0,0.18)';
-        ctx.lineWidth = 0.8 / cam.scale;
+        ctx.strokeStyle = 'rgba(0,0,0,0.2)';
+        ctx.lineWidth = 0.75 / cam.scale;
         ctx.stroke(this.borders.province);
       }
       if (this.borders) {
-        ctx.strokeStyle = 'rgba(15,15,20,0.85)';
-        ctx.lineWidth = Math.max(1.4, 1.6 + cam.scale * 0.04) / cam.scale;
+        ctx.strokeStyle = 'rgba(15,18,26,0.88)';
+        ctx.lineWidth = Math.max(1.2, 1.5 + cam.scale * 0.035) / cam.scale;
         ctx.stroke(this.borders.nation);
       }
       if (this.outline) {
@@ -70,27 +86,30 @@ export class MapRenderer {
         ctx.stroke(this.outline.path);
       }
       if (ui.hoverTile !== null && cam.scale >= 6) {
-        ctx.strokeStyle = 'rgba(255,255,255,0.6)';
-        ctx.lineWidth = 1.5 / cam.scale;
+        ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+        ctx.lineWidth = 1.2 / cam.scale;
         ctx.strokeRect(tileX(ui.hoverTile), tileY(ui.hoverTile), 1, 1);
       }
     });
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     if (cam.scale < 9) this.drawLabels(ctx, state, cam, vp);
-    const visibleCities = this.drawCities(ctx, state, cam, vp);
+    if (cam.scale >= 6.5) this.drawLakes(ctx, cam, vp);
+    if (cam.scale >= 5.5) this.drawRailways(ctx, state, cam, vp, time);
+    const visibleCities = this.drawCities(ctx, state, cam, vp, time);
     this.life.draw(ctx, state, cam, vp, visibleCities, dt, time);
     this.drawPaths(ctx, state, cam, vp, ui);
-    this.drawUnits(ctx, state, cam, vp, ui);
+    this.drawUnits(ctx, state, cam, vp, ui, time);
+    this.drawDisasters(ctx, state, cam, vp, time);
     this.drawEffects(ctx, state, cam, vp, time);
     this.drawOverlays(ctx, cam, vp, ui);
   }
 
   private refreshCaches(state: GameState, ui: RenderUi) {
     const month = monthOf(state);
-    const key = `${state.territoryVersion}|${month}|${ui.mapMode}|${ui.highlightNation}|${state.player}|${state.fallout.size}|${state.wars.size}`;
+    const key = `${state.territoryVersion}|${month}|${ui.mapMode}|${ui.highlightNation}|${state.player}|${state.fallout.size}|${state.wars.size}|${this.vectors ? 1 : 0}`;
     if (key !== this.terrainKey) {
-      paintTerrain(this.terrain, state, ui.mapMode, ui.highlightNation, month);
+      paintTerrain(this.terrain, state, ui.mapMode, ui.highlightNation, month, this.vectors);
       this.terrainKey = key;
     }
     if (this.bordersVersion !== state.territoryVersion) {
@@ -136,21 +155,120 @@ export class MapRenderer {
     }
   }
 
-  private drawCities(ctx: CanvasRenderingContext2D, state: GameState, cam: Camera, vp: Viewport): City[] {
+  private drawLakes(ctx: CanvasRenderingContext2D, cam: Camera, vp: Viewport) {
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const size = Math.min(13, Math.max(9, cam.scale * 0.45));
+    ctx.font = `italic 600 ${size}px "Segoe UI", system-ui, sans-serif`;
+    ctx.fillStyle = 'rgba(195, 238, 255, 0.85)';
+    ctx.strokeStyle = 'rgba(10, 32, 56, 0.75)';
+    ctx.lineWidth = 2.5;
+    for (const lake of LAKES) {
+      const [lon, lat] = lakeCenter(lake);
+      const c = tileCenter(tileAt(lon, lat));
+      const s = worldToScreen(cam, vp, c.x, c.y);
+      if (s.x < -80 || s.x > vp.width + 80 || s.y < -30 || s.y > vp.height + 30) continue;
+      ctx.strokeText(lake.name, s.x, s.y);
+      ctx.fillText(lake.name, s.x, s.y);
+    }
+  }
+
+  /** Draws realistic train rails & animated trains connecting cities with railway hubs. */
+  private drawRailways(ctx: CanvasRenderingContext2D, state: GameState, cam: Camera, vp: Viewport, time: number) {
+    const railCities = state.cities.filter((c) => (c.buildings.railway ?? 0) > 0);
+    const byOwner = new Map<string, City[]>();
+    for (const c of railCities) {
+      const owner = state.provinces[c.province].controller;
+      if (!owner) continue;
+      const list = byOwner.get(owner) ?? [];
+      list.push(c);
+      byOwner.set(owner, list);
+    }
+    const drawn = new Set<string>();
+    for (const list of byOwner.values()) {
+      if (list.length < 2) continue;
+      for (const a of list) {
+        const ca = tileCenter(a.tile);
+        const sa = worldToScreen(cam, vp, ca.x, ca.y);
+        if (sa.x < -200 || sa.x > vp.width + 200 || sa.y < -200 || sa.y > vp.height + 200) continue;
+        // Connect to up to 2 nearest railway cities within 16 tiles
+        const near = list
+          .filter((b) => b.id !== a.id)
+          .map((b) => ({ b, d: tileDistance(a.tile, b.tile) }))
+          .filter((x) => x.d <= 16)
+          .sort((x, y) => x.d - y.d)
+          .slice(0, 2);
+        for (const { b } of near) {
+          const k = a.id < b.id ? `${a.id}|${b.id}` : `${b.id}|${a.id}`;
+          if (drawn.has(k)) continue;
+          drawn.add(k);
+          const cb = tileCenter(b.tile);
+          const bx = ca.x + deltaX(tileX(a.tile), tileX(b.tile));
+          const sb = { x: sa.x + (bx - ca.x) * cam.scale, y: (cb.y - cam.y) * cam.scale + vp.height / 2 };
+          const level = Math.min(a.buildings.railway ?? 1, b.buildings.railway ?? 1);
+          const highSpeed = level >= 3;
+          // Track ballast
+          ctx.strokeStyle = 'rgba(30, 26, 22, 0.78)';
+          ctx.lineWidth = Math.max(2, Math.min(5.5, cam.scale * 0.16));
+          ctx.beginPath();
+          ctx.moveTo(sa.x, sa.y);
+          ctx.lineTo(sb.x, sb.y);
+          ctx.stroke();
+          // Steel ties / electrified rail shine
+          ctx.strokeStyle = highSpeed ? 'rgba(130, 225, 255, 0.9)' : 'rgba(220, 215, 200, 0.85)';
+          ctx.lineWidth = Math.max(1, Math.min(3, cam.scale * 0.08));
+          ctx.setLineDash([Math.max(3, cam.scale * 0.2), Math.max(3, cam.scale * 0.2)]);
+          ctx.beginPath();
+          ctx.moveTo(sa.x, sa.y);
+          ctx.lineTo(sb.x, sb.y);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          // Animated gliding train along the track
+          if (cam.scale >= 8) {
+            const speed = highSpeed ? 0.22 : 0.12;
+            const phase = (time * speed + ((a.id * 17 + b.id * 31) % 100) / 100) % 2;
+            const t = phase <= 1 ? phase : 2 - phase;
+            const tx = sa.x + (sb.x - sa.x) * t;
+            const ty = sa.y + (sb.y - sa.y) * t;
+            const angle = Math.atan2(sb.y - sa.y, sb.x - sa.x) + (phase > 1 ? Math.PI : 0);
+            ctx.save();
+            ctx.translate(tx, ty);
+            ctx.rotate(angle);
+            const len = Math.max(8, Math.min(22, cam.scale * 0.65));
+            const wid = Math.max(3.5, len * 0.34);
+            ctx.fillStyle = highSpeed ? '#eaf6ff' : '#d14b3a';
+            ctx.strokeStyle = '#14181f';
+            ctx.lineWidth = 1;
+            ctx.fillRect(-len / 2, -wid / 2, len, wid);
+            ctx.strokeRect(-len / 2, -wid / 2, len, wid);
+            ctx.fillStyle = '#ffe066';
+            ctx.fillRect(len / 2 - 2.5, -wid / 2 + 0.8, 2.2, wid - 1.6);
+            ctx.restore();
+          }
+        }
+      }
+    }
+  }
+
+  private drawCities(ctx: CanvasRenderingContext2D, state: GameState, cam: Camera, vp: Viewport, time: number): City[] {
     const visible: City[] = [];
     if (cam.scale < 2.4) return visible;
     const pendingLabels: { text: string; x: number; y: number; size: number; isCapital: boolean; tier: number; color: string }[] = [];
     for (const city of state.cities) {
       const c = tileCenter(city.tile);
       const s = worldToScreen(cam, vp, c.x, c.y);
-      if (s.x < -60 || s.x > vp.width + 60 || s.y < -60 || s.y > vp.height + 60) continue;
+      if (s.x < -100 || s.x > vp.width + 100 || s.y < -100 || s.y > vp.height + 100) continue;
       visible.push(city);
       const controller = state.provinces[city.province].controller;
       const nation = controller ? state.nations[controller] : undefined;
       const isCapital = nation?.capitalCity === city.id;
-      if (cam.scale >= 18) this.drawCityBuildings(ctx, city, s.x, s.y, cam.scale);
-      else {
-        const r = (1.4 + city.tier * 0.55) * Math.min(2.2, Math.max(0.7, cam.scale / 6));
+      const color = nation?.color ?? '#666';
+      if (cam.scale >= 11) {
+        this.drawCityBuildings(ctx, city, s.x, s.y, cam.scale, color, isCapital, time);
+      } else if (cam.scale >= 5.5) {
+        drawCityCore3D(ctx, s.x, s.y, city.tier, cam.scale, color, isCapital);
+      } else {
+        const r = (1.6 + city.tier * 0.6) * Math.min(2.4, Math.max(0.75, cam.scale / 5.5));
         ctx.fillStyle = nation ? shadeHex(nation.color, -0.35) : '#444';
         ctx.strokeStyle = '#fff';
         ctx.lineWidth = 1.2;
@@ -163,7 +281,7 @@ export class MapRenderer {
       const showName = cam.scale >= 10 || (cam.scale >= 6 && city.tier >= 3) || (cam.scale >= 4 && city.tier >= 4) || (isCapital && cam.scale >= 3.5);
       if (!showName) continue;
       const size = Math.min(15, 9 + city.tier * 0.8 + cam.scale * 0.05);
-      const offset = cam.scale >= 18 ? cam.scale * (0.45 + city.tier * 0.07) : 7 + city.tier;
+      const offset = cam.scale >= 11 ? cam.scale * (0.5 + city.tier * 0.08) : 9 + city.tier;
       pendingLabels.push({
         text: `${city.name}${city.queue.length && controller === state.player ? ' ⚙' : ''}`,
         x: s.x,
@@ -194,22 +312,21 @@ export class MapRenderer {
     return visible;
   }
 
-  /** Close-up: the city as a cluster of buildings. Higher tiers draw bigger buildings. */
-  private drawCityBuildings(ctx: CanvasRenderingContext2D, city: City, x: number, y: number, scale: number) {
-    const tierScale = 0.55 + city.tier * 0.18;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = `${scale * 0.22 * tierScale}px ${EMOJI_FONT}`;
-    ctx.fillText(city.tier >= 4 ? '🏙️' : city.tier >= 2 ? '🏢' : '🏘️', x, y);
+  /** Close-up: 3D isometric city core surrounded by larger 3D buildings that scale up with tier & level. */
+  private drawCityBuildings(ctx: CanvasRenderingContext2D, city: City, x: number, y: number, scale: number, color: string, isCapital: boolean, time: number) {
     const entries = (Object.entries(city.buildings) as [BuildingId, number][]).filter(([, level]) => level > 0);
-    const radius = scale * (0.18 + city.tier * 0.05);
-    entries.forEach(([id, level], i) => {
-      const angle = (i / entries.length) * Math.PI * 2 - Math.PI / 2;
-      const bx = x + Math.cos(angle) * radius;
-      const by = y + Math.sin(angle) * radius * 0.8;
-      ctx.font = `${scale * (0.09 + city.tier * 0.022) * (1 + level * 0.05)}px ${EMOJI_FONT}`;
-      ctx.fillText(BUILDINGS[id].icon, bx, by);
-    });
+    const radius = scale * (0.3 + city.tier * 0.068);
+    const items = [
+      { kind: 'core' as const, x, y },
+      ...entries.map(([id, level], i) => {
+        const angle = (i / entries.length) * Math.PI * 2 - Math.PI / 2;
+        return { kind: 'building' as const, id, level, x: x + Math.cos(angle) * radius, y: y + Math.sin(angle) * radius * 0.68 };
+      }),
+    ].sort((a, b) => a.y - b.y);
+    for (const it of items) {
+      if (it.kind === 'core') drawCityCore3D(ctx, it.x, it.y, city.tier, scale, color, isCapital);
+      else drawBuilding3D(ctx, it.id, it.level, city.tier, it.x, it.y, scale, time);
+    }
   }
 
   private star(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
@@ -246,7 +363,7 @@ export class MapRenderer {
     ctx.setLineDash([]);
   }
 
-  private drawUnits(ctx: CanvasRenderingContext2D, state: GameState, cam: Camera, vp: Viewport, ui: RenderUi) {
+  private drawUnits(ctx: CanvasRenderingContext2D, state: GameState, cam: Camera, vp: Viewport, ui: RenderUi, time: number) {
     const groups = new Map<string, Unit[]>();
     for (const u of state.units) {
       const key = `${u.owner}|${u.tile}|${u.path[0] ?? -1}`;
@@ -254,52 +371,84 @@ export class MapRenderer {
       if (list) list.push(u);
       else groups.set(key, [u]);
     }
-    const w = Math.max(12, Math.min(32, cam.scale * 0.92));
-    const h = w * 0.72;
+    const baseSize = Math.max(24, Math.min(64, cam.scale * 2.05));
     for (const units of groups.values()) {
       const lead = [...units].sort((a, b) => UNIT_PRIORITY.indexOf(a.type) - UNIT_PRIORITY.indexOf(b.type))[0];
       const pos = unitPosition(lead);
       const domain = UNITS[lead.type].domain;
-      const s = worldToScreen(cam, vp, pos.x, pos.y - (domain === 'air' ? 0.35 : 0));
-      if (s.x < -w || s.x > vp.width + w || s.y < -h || s.y > vp.height + h) continue;
+      const big = lead.type === 'carrier' || lead.type === 'battleship' || lead.type === 'bomber' || lead.type === 'fighter' || lead.type === 'tank';
+      const size = baseSize * (big ? 1.24 : 1);
+      const s = worldToScreen(cam, vp, pos.x, pos.y - (domain === 'air' ? 0.24 : 0));
+      if (s.x < -size || s.x > vp.width + size || s.y < -size || s.y > vp.height + size) continue;
       const nation = state.nations[lead.owner];
       const color = nation?.color ?? '#888';
       const selected = units.some((u) => ui.selectedUnits.has(u.id));
-      if (cam.scale < 4.2) {
+      if (cam.scale < 3.6) {
         ctx.fillStyle = selected ? '#ffe066' : color;
         ctx.strokeStyle = 'rgba(0,0,0,0.7)';
         ctx.lineWidth = 0.8;
-        ctx.fillRect(s.x - 2, s.y - 2, 4, 4);
-        ctx.strokeRect(s.x - 2, s.y - 2, 4, 4);
+        ctx.fillRect(s.x - 2.2, s.y - 2.2, 4.4, 4.4);
+        ctx.strokeRect(s.x - 2.2, s.y - 2.2, 4.4, 4.4);
         continue;
       }
-      const x = s.x - w / 2;
-      const y = s.y - h / 2;
-      ctx.fillStyle = rgbToCss(hexToRgb(color), 0.95);
-      ctx.strokeStyle = selected ? '#ffe066' : lead.owner === state.player ? '#ffffff' : 'rgba(0,0,0,0.8)';
-      ctx.lineWidth = selected ? 2.5 : 1.2;
+      drawUnit3D(ctx, lead.type, isEmbarked(state, lead), s.x, s.y, size, color, selected, time);
+      // Health bar underneath the 3D model
+      const bw = size * 0.82;
+      const bx = s.x - bw / 2;
+      const by = s.y + size * 0.28;
+      const hp = units.reduce((a, u) => a + u.hp, 0) / units.length;
+      ctx.fillStyle = 'rgba(0,0,0,0.68)';
+      ctx.fillRect(bx, by, bw, 3.2);
+      ctx.fillStyle = hp > 60 ? '#5bd75b' : hp > 30 ? '#f0c94a' : '#e5533d';
+      ctx.fillRect(bx, by, (bw * hp) / 100, 3.2);
+      // Stack count pill
+      if (units.length > 1) {
+        const pr = Math.max(6.5, size * 0.22);
+        const px = s.x + size * 0.44;
+        const py = s.y - size * 0.3;
+        ctx.fillStyle = selected ? '#ffe066' : '#fff';
+        ctx.strokeStyle = '#111';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(px, py, pr, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.font = `700 ${Math.max(9, pr * 1.3)}px "Segoe UI", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#111';
+        ctx.fillText(String(units.length), px, py + 0.5);
+      }
+    }
+  }
+
+  private drawDisasters(ctx: CanvasRenderingContext2D, state: GameState, cam: Camera, vp: Viewport, time: number) {
+    if (state.disasters.length === 0) return;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const d of state.disasters) {
+      const def = DISASTERS[d.defId];
+      const c = tileCenter(d.tile);
+      const s = worldToScreen(cam, vp, c.x, c.y);
+      if (s.x < -80 || s.x > vp.width + 80 || s.y < -80 || s.y > vp.height + 80) continue;
+      const pulse = 0.78 + Math.sin(time * 4 + d.id) * 0.22;
+      const r = Math.max(12, d.radius * cam.scale * 0.65) * pulse;
+      ctx.strokeStyle = def.color;
+      ctx.fillStyle = `${def.color}33`;
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.roundRect(x, y, w, h, 3);
+      ctx.arc(s.x, s.y, r, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      ctx.font = `${h * 0.72}px ${EMOJI_FONT}`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(isEmbarked(state, lead) ? TRANSPORT_ICON : UNITS[lead.type].icon, s.x, s.y + 1);
-      const hp = units.reduce((a, u) => a + u.hp, 0) / units.length;
-      ctx.fillStyle = 'rgba(0,0,0,0.6)';
-      ctx.fillRect(x, y + h + 1, w, 3);
-      ctx.fillStyle = hp > 60 ? '#5bd75b' : hp > 30 ? '#f0c94a' : '#e5533d';
-      ctx.fillRect(x, y + h + 1, (w * hp) / 100, 3);
-      if (units.length > 1) {
-        ctx.font = `700 ${Math.max(9, h * 0.45)}px "Segoe UI", sans-serif`;
-        ctx.fillStyle = '#111';
-        ctx.beginPath();
-        ctx.arc(x + w, y, Math.max(6, h * 0.32), 0, Math.PI * 2);
+      ctx.font = `${Math.max(16, Math.min(30, cam.scale * 1.1))}px ${EMOJI_FONT}`;
+      ctx.fillText(def.icon, s.x, s.y - 2);
+      if (cam.scale >= 5) {
+        ctx.font = '700 11px "Segoe UI", system-ui, sans-serif';
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = 'rgba(0,0,0,0.85)';
         ctx.fillStyle = '#fff';
-        ctx.fill();
-        ctx.fillStyle = '#111';
-        ctx.fillText(String(units.length), x + w, y + 0.5);
+        ctx.strokeText(def.name, s.x, s.y + Math.max(14, r * 0.65));
+        ctx.fillText(def.name, s.x, s.y + Math.max(14, r * 0.65));
       }
     }
   }

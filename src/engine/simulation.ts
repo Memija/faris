@@ -2,6 +2,7 @@ import type { GameState } from './types';
 import { runAI } from './systems/ai';
 import { resolveCombat } from './systems/combat';
 import { monthlyOpinionDrift, weeklyDiplomacy } from './systems/diplomacy';
+import { dailyDisasters } from './systems/disasters';
 import { dailyEconomy, monthlyEconomy } from './systems/economy';
 import { moveUnits, rebuildUnitIndex } from './systems/movement';
 import { dailyProduction } from './systems/production';
@@ -25,6 +26,7 @@ export function tick(state: GameState) {
   dailyEconomy(state);
   dailyResearch(state);
   dailyStability(state);
+  dailyDisasters(state);
   runAI(state);
   cleanupDeadNations(state);
   if (state.day % 7 === 0) weeklyDiplomacy(state);

@@ -33,6 +33,10 @@ export function dailyEconomy(state: GameState) {
       n.debt += -n.money;
       n.money = 0;
     }
+    n.politicalPower = Math.min(BALANCE.maxPoliticalPower, n.politicalPower + n.stats.politicalPowerPerDay);
+    for (const [target, until] of Object.entries(n.justifications)) {
+      if (until <= state.day) delete n.justifications[target];
+    }
     if (n.nukeBuildDays > 0) {
       n.nukeBuildDays--;
       if (n.nukeBuildDays === 0) {

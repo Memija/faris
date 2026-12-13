@@ -2,6 +2,7 @@ import { clamp, colorFromString } from '../core/math';
 import { createRng, randRange } from '../core/random';
 import { BALANCE, CITY_TIER_POPULATION } from '../data/balance';
 import type { BuildingId } from '../data/buildings';
+import type { DifficultyId } from '../data/difficulty';
 import { GEO_REGIONS } from '../data/geoRegions';
 import { GOVERNMENTS } from '../data/governments';
 import { MODERN_NATIONS } from '../data/modernNations';
@@ -121,6 +122,7 @@ function initialBuildings(city: City, nation: Nation, isCapital: boolean, nuclea
   const t = city.tier;
   set('factory', Math.max(0, t - 1) + (isCapital ? 1 : 0));
   set('military_factory', t >= 3 || isCapital ? 1 : 0);
+  set('railway', isCapital ? 2 : t >= 2 ? 1 : 0);
   set('barracks', isCapital ? 2 : t >= 2 ? 1 : 0);
   set('airbase', hasTech(nation, 'aviation') && (t >= 3 || isCapital) ? 1 : 0);
   set('port', city.coastal && (t >= 2 || isCapital) ? (isCapital ? 2 : 1) : 0);
@@ -157,7 +159,7 @@ function createNation(tag: string, def: ScenarioNationDef | undefined, scenario:
   });
 }
 
-export function createGame(data: WorldData, scenarioId: ScenarioId, seed = Date.now()): GameState {
+export function createGame(data: WorldData, scenarioId: ScenarioId, difficulty: DifficultyId = 'easy', seed = Date.now()): GameState {
   const scenario = SCENARIO_BY_ID[scenarioId];
   const defs = new Map(scenario.nations.map((n) => [n.tag, n]));
   const provinces = createProvinces(data, scenario);
@@ -165,6 +167,7 @@ export function createGame(data: WorldData, scenarioId: ScenarioId, seed = Date.
 
   const state: GameState = {
     scenario: scenarioId,
+    difficulty,
     startTime: Date.parse(`${scenario.startDate}T00:00:00Z`),
     day: 0,
     costScale: scenario.gdpScale,
@@ -182,6 +185,8 @@ export function createGame(data: WorldData, scenarioId: ScenarioId, seed = Date.
     projectiles: [],
     explosions: [],
     fallout: new Map(),
+    disasters: [],
+    lastPlayerDisasterDay: -999,
     peaceOffers: [],
     territoryVersion: 0,
     unitsByTile: new Map(),

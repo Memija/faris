@@ -3,6 +3,7 @@ import { tileDistance } from '../../core/grid';
 import { chance, hash01, pick, rand } from '../../core/random';
 import { BALANCE } from '../../data/balance';
 import type { BuildingId } from '../../data/buildings';
+import { DIFFICULTIES } from '../../data/difficulty';
 import { GOVERNMENTS } from '../../data/governments';
 import { RESTRICTED_START_TECHS, TECH_BY_ID } from '../../data/technologies';
 import { UNITS, type UnitTypeId } from '../../data/units';
@@ -12,7 +13,7 @@ import { areAllied, atWar, enemiesOf, isAtAnyWar, opinionOf } from '../relations
 import type { City, GameState, Nation, Unit } from '../types';
 import { unitBlockReason } from './army';
 import { computeAirbases, inAirRange } from './combat';
-import { declareWar } from './diplomacy';
+import { declareWar, hasWarJustification, justifyWarGoal } from './diplomacy';
 import { netBudget } from './economy';
 import { findPath } from './pathfinding';
 import { buildingBlockReason, buildingBuildDays, enqueue, unitBuildDays } from './production';
@@ -38,7 +39,7 @@ function manageEconomy(state: GameState, n: Nation) {
 }
 
 function chooseBuilding(state: GameState, n: Nation, cities: City[], atWarNow: boolean): { city: City; id: BuildingId } | null {
-  const wishes: BuildingId[] = ['factory', 'factory', 'factory', 'research_lab', 'housing'];
+  const wishes: BuildingId[] = ['factory', 'factory', 'railway', 'airbase', 'port', 'research_lab', 'housing'];
   if (!cities.some((c) => c.buildings.military_factory)) wishes.unshift('military_factory');
   if (atWarNow) wishes.push('military_factory', 'bunker');
   if (n.stats.avgCrime > 35) wishes.unshift('police_station');
@@ -112,7 +113,7 @@ function considerWar(state: GameState, n: Nation) {
   if (state.day < 30 || n.stability < 40 || n.overlord) return;
   const atWarNow = isAtAnyWar(state, n.tag);
   if (atWarNow && enemiesOf(state, n.tag).length > 1) return;
-  const p = GOVERNMENTS[n.government].aggression * (n.aggressive ? 3 : 1) * 0.002;
+  const p = GOVERNMENTS[n.government].aggression * (n.aggressive ? 3 : 1) * DIFFICULTIES[state.difficulty].aiAggression * 0.002;
   if (!chance(state.rng, p)) return;
   const neighbors = new Set<string>();
   for (const prov of state.provinces) {
@@ -126,7 +127,15 @@ function considerWar(state: GameState, n: Nation) {
     .map((t) => state.nations[t])
     .filter((t) => t?.alive && !areAllied(state, t.tag, n.tag) && !atWar(state, t.tag, n.tag) && t.stats.gdp < n.stats.gdp * 0.6 && opinionOf(state, n.tag, t.tag) < 20)
     .sort((a, b) => a.stats.gdp - b.stats.gdp);
-  if (targets.length) declareWar(state, n.tag, targets[0].tag);
+  if (!targets.length) return;
+  const target = targets[0].tag;
+  if (!hasWarJustification(state, n.tag, target) && n.politicalPower >= BALANCE.justifyWarCost) {
+    n.politicalPower -= BALANCE.justifyWarCost;
+    justifyWarGoal(state, n.tag, target);
+  } else if (n.politicalPower >= BALANCE.declareWarCost) {
+    n.politicalPower -= BALANCE.declareWarCost;
+    declareWar(state, n.tag, target);
+  }
 }
 
 /** Candidate tiles to attack: enemy-held provinces next to friendly land, plus enemy cities. */
@@ -183,7 +192,7 @@ function manageMilitary(state: GameState, n: Nation) {
     } else if (def.domain === 'air') {
       const aim = atWarNow ? nearest(unit.tile, enemyUnitTiles, (def.airRange ?? 10) * 1.2) : -1;
       if (aim >= 0 && inAirRange(state, unit, bases, aim)) goal = aim;
-      else if (!inAirRange(state, unit, bases)) goal = nearest(unit.tile, bases.get(n.tag) ?? [], Infinity);
+      else if (!inAirRange(state, unit, bases)) goal = nearest(unit.tile, (bases.get(n.tag) ?? []).map((s) => s.tile), Infinity);
     } else if (def.domain === 'sea') {
       const aim = atWarNow ? nearest(unit.tile, enemyUnitTiles, 25) : -1;
       if (aim >= 0) goal = aim;

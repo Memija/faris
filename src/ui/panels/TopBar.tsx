@@ -1,5 +1,6 @@
 import { formatDate, formatMoney, formatPeople, formatSigned } from '../../core/format';
 import { tileLat } from '../../core/grid';
+import { DIFFICULTIES } from '../../data/difficulty';
 import { GOVERNMENTS } from '../../data/governments';
 import { TECH_BY_ID } from '../../data/technologies';
 import { gameStore } from '../../engine/store';
@@ -38,6 +39,7 @@ export function TopBar({ onExit }: { onExit: () => void }) {
     return {
       date: formatDate(date),
       season: seasonAt(monthOf(state), lat),
+      difficulty: DIFFICULTIES[state.difficulty],
       research: research ? { name: research.name, pct: (player!.researchProgress / researchCost(state, research)) * 100 } : null,
     };
   });
@@ -51,7 +53,7 @@ export function TopBar({ onExit }: { onExit: () => void }) {
           <div className={s.nationText}>
             <span className={s.nationName}>{player.name}</span>
             <span className={s.gov}>
-              {GOVERNMENTS[player.government].icon} {GOVERNMENTS[player.government].name}
+              {GOVERNMENTS[player.government].icon} {GOVERNMENTS[player.government].name} · {info.difficulty.icon} {info.difficulty.name}
             </span>
           </div>
         </div>
@@ -64,6 +66,7 @@ export function TopBar({ onExit }: { onExit: () => void }) {
         <div className={s.stats}>
           <TopStat icon="💰" title="Treasury (net budget per year)" value={formatMoney(player.money)} sub={`${formatSigned(netBudget(player), 1)}B/yr`} tone={netBudget(player) >= 0 ? 'good' : 'bad'} />
           <TopStat icon="📈" title="GDP (yearly growth)" value={formatMoney(player.stats.gdp)} sub={`${formatSigned(player.stats.gdpGrowth)}%`} tone={player.stats.gdpGrowth >= 0 ? 'good' : 'bad'} />
+          <TopStat icon="👑" title="Political Power (justify war: 50 PP · declare war: 25 PP)" value={`${Math.floor(player.politicalPower)} PP`} sub={`+${player.stats.politicalPowerPerDay.toFixed(1)}/d`} tone="good" />
           <TopStat icon="🪖" title="Manpower / cap" value={formatPeople(player.manpower)} sub={`/ ${formatPeople(player.stats.manpowerCap)}`} />
           <TopStat icon="⚖️" title="Stability (target)" value={`${player.stability.toFixed(0)}%`} sub={`→ ${player.stats.stabilityTarget.toFixed(0)}%`} tone={player.stability < 35 ? 'bad' : player.stability > 60 ? 'good' : undefined} />
           <TopStat icon="🔬" title="Research" value={info.research ? `${info.research.pct.toFixed(0)}%` : 'Idle'} sub={info.research?.name ?? 'Pick a tech'} tone={info.research ? undefined : 'bad'} />

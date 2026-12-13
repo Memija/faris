@@ -1,5 +1,7 @@
 import type { Rng } from '../core/random';
 import type { BuildingId } from '../data/buildings';
+import type { DifficultyId } from '../data/difficulty';
+import type { DisasterCategory, DisasterId } from '../data/disasters';
 import type { NationLaws } from '../data/laws';
 import type { TechId } from '../data/technologies';
 import type { GovernmentId, ModifierKey, ScenarioId } from '../data/types';
@@ -109,6 +111,7 @@ export interface NationStats {
   interest: number;
   tribute: number;
   researchPerDay: number;
+  politicalPowerPerDay: number;
   manpowerCap: number;
   stabilityTarget: number;
   unitCount: number;
@@ -124,6 +127,7 @@ export interface Nation {
   /** Billions USD. */
   money: number;
   debt: number;
+  politicalPower: number;
   manpower: number;
   /** 0..100 */
   stability: number;
@@ -146,6 +150,8 @@ export interface Nation {
   alliance: string | null;
   /** Opinion of other nations, -100..100. */
   opinion: Record<string, number>;
+  /** Target tag -> day when war justification expires. */
+  justifications: Record<string, number>;
   decisionCooldowns: Record<string, number>;
   capitalCity: number | null;
   formable: string | null;
@@ -157,7 +163,7 @@ export interface Nation {
   stats: NationStats;
 }
 
-export type EventKind = 'info' | 'war' | 'peace' | 'danger' | 'good' | 'nuke';
+export type EventKind = 'info' | 'war' | 'peace' | 'danger' | 'good' | 'nuke' | 'disaster';
 
 export interface GameEvent {
   id: number;
@@ -191,6 +197,19 @@ export interface Explosion {
 
 export type PeaceTerm = 'white_peace' | 'take_occupied' | 'puppet' | 'annex';
 
+export interface ActiveDisaster {
+  id: number;
+  defId: DisasterId;
+  category: DisasterCategory;
+  tile: number;
+  provinceId: number;
+  nationTag: string;
+  startDay: number;
+  endDay: number;
+  radius: number;
+  relieved: boolean;
+}
+
 export interface PeaceOffer {
   id: number;
   from: string;
@@ -203,6 +222,7 @@ export interface PeaceOffer {
 
 export interface GameState {
   scenario: ScenarioId;
+  difficulty: DifficultyId;
   startTime: number;
   day: number;
   costScale: number;
@@ -222,6 +242,8 @@ export interface GameState {
   explosions: Explosion[];
   /** Tile -> day the fallout disappears. */
   fallout: Map<number, number>;
+  disasters: ActiveDisaster[];
+  lastPlayerDisasterDay: number;
   peaceOffers: PeaceOffer[];
   /** Incremented whenever province owners/controllers change (render cache key). */
   territoryVersion: number;

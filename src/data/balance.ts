@@ -64,6 +64,22 @@ export const BALANCE = {
   nukeBuildDays: 90,
   falloutDays: 540,
 
+  /** Political Power & Diplomacy */
+  startingPoliticalPower: 100,
+  politicalPowerBasePerDay: 4.5,
+  maxPoliticalPower: 2000,
+  justifyWarCost: 50,
+  justifyWarValidDays: 365,
+  declareWarCost: 25,
+  partySwitchPpCost: 35,
+  partySwitchStabilityCost: 6,
+
+  /** Disasters */
+  disasterCheckChancePerDay: 0.055,
+  playerDisasterCooldownDays: 75,
+  disasterReliefPpCost: 15,
+  disasterReliefGdpShare: 0.004,
+
   /** City */
   maxCityTier: 5,
   tierUpgradeBaseCostModern: 4,

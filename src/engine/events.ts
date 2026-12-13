@@ -9,7 +9,7 @@ export function logEvent(state: GameState, text: string, kind: EventKind, tags: 
 
 /** True when the player should see an event (it involves them, or it is global news). */
 export function isRelevantToPlayer(state: GameState, tags: string[], kind: EventKind) {
-  if (kind === 'nuke' || tags.length === 0) return true;
+  if (kind === 'nuke' || kind === 'disaster' || tags.length === 0) return true;
   if (!state.player) return kind === 'war' || kind === 'peace';
   return tags.includes(state.player) || kind === 'war';
 }

@@ -7,7 +7,7 @@ import { fractalNoise } from '../../core/random';
 import { BIOME_REGIONS, ICE_REGIONS, biomeIndex, BIOMES, BIOME_ORDER, type BiomeId, type Box } from '../../data/biomes';
 import { CITIES } from '../../data/cities';
 import { GEO_REGIONS } from '../../data/geoRegions';
-import { LAKES } from '../../data/lakes';
+import { LAKES, lakeCenter } from '../../data/lakes';
 import { TILE_LAKE, TILE_LAND, TILE_OCEAN, type World } from '../types';
 import { buildProvinces, type ProvinceLayout } from './provinces';
 
@@ -106,6 +106,11 @@ function rasterize(topology: Topology): Int16Array {
         }
       }
     }
+  }
+  // Ensure every named lake carves at least its center tile on the raster.
+  for (const lake of LAKES) {
+    const [lon, lat] = lakeCenter(lake);
+    result[tileAt(lon, lat)] = LAKE_CODE;
   }
   return result;
 }

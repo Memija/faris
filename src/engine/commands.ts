@@ -2,9 +2,12 @@ import { clamp } from '../core/math';
 import { BALANCE } from '../data/balance';
 import { BUILDINGS, type BuildingId } from '../data/buildings';
 import { DECISION_BY_ID } from '../data/decisions';
+import { DIFFICULTIES } from '../data/difficulty';
 import { FORMABLES } from '../data/formables';
+import { GOVERNMENTS } from '../data/governments';
 import { DISLIKED_LAW_SHOCK, LAWS, LAW_CHANGE_STABILITY_COST, type LawId } from '../data/laws';
 import { TECH_BY_ID, type TechId } from '../data/technologies';
+import type { GovernmentId } from '../data/types';
 import { UNITS, type UnitTypeId } from '../data/units';
 import { buildingCost, normalizedGdp, nukeCost, tierUpgradeCost, unitCost } from './costs';
 import { logEvent } from './events';
@@ -13,7 +16,8 @@ import { cityController, cityDisplayName, hasTech } from './queries';
 import { areAllied, atWar, changeOpinion } from './relations';
 import { unitBlockReason } from './systems/army';
 import { applyDecision, decisionBlockReason, formableProgress, formNation } from './systems/decisions';
-import { acceptsPeace, declareWar, makePeace, PEACE_TERM_LABELS, proposeAlliance } from './systems/diplomacy';
+import { acceptsPeace, declareWar, hasWarJustification, justifyWarGoal, makePeace, PEACE_TERM_LABELS, proposeAlliance } from './systems/diplomacy';
+import { relieveDisaster } from './systems/disasters';
 import { findPath } from './systems/pathfinding';
 import { buildingBlockReason, buildingBuildDays, enqueue, unitBuildDays } from './systems/production';
 import { canResearch, startResearch } from './systems/research';
@@ -40,12 +44,34 @@ function pay(n: Nation, cost: number): boolean {
   return true;
 }
 
-export const choosePlayer = (state: GameState, tag: string): CommandResult => {
-  if (!state.nations[tag]?.alive) return fail('That nation does not exist');
+export const choosePlayer = (state: GameState, tag: string, party?: GovernmentId): CommandResult => {
+  const n = state.nations[tag];
+  if (!n?.alive) return fail('That nation does not exist');
   state.player = tag;
   state.gameOver = false;
-  return ok(`You now lead ${state.nations[tag].name}`);
+  if (party && party !== n.government) {
+    n.government = party;
+    recomputeModifiers(n);
+  }
+  const diff = DIFFICULTIES[state.difficulty];
+  n.money *= diff.playerStartMoney;
+  n.stability = clamp(n.stability + diff.playerStability, 5, 98);
+  refreshAllStats(state);
+  return ok(`You now lead ${n.name} (${GOVERNMENTS[n.government].name})`);
 };
+
+export const choosePoliticalParty = (state: GameState, government: GovernmentId): CommandResult =>
+  withPlayer(state, (n) => {
+    if (n.government === government) return fail(`Already ruled by ${GOVERNMENTS[government].name}`);
+    if (n.politicalPower < BALANCE.partySwitchPpCost) return fail(`Need ${BALANCE.partySwitchPpCost} Political Power`);
+    n.politicalPower -= BALANCE.partySwitchPpCost;
+    n.government = government;
+    n.stability = clamp(n.stability - BALANCE.partySwitchStabilityCost, 0, 100);
+    recomputeModifiers(n);
+    refreshAllStats(state);
+    logEvent(state, `${GOVERNMENTS[government].icon} ${n.name} shifted ruling party to ${GOVERNMENTS[government].name}.`, 'info', [n.tag]);
+    return ok(`Ruling party is now ${GOVERNMENTS[government].name}`);
+  });
 
 export const orderMove = (state: GameState, unitIds: number[], target: number): CommandResult =>
   withPlayer(state, (n) => {
@@ -148,14 +174,42 @@ export const researchTech = (state: GameState, techId: TechId): CommandResult =>
     return ok(`Researching ${tech.name}`);
   });
 
+export const justifyWar = (state: GameState, target: string): CommandResult =>
+  withPlayer(state, (n) => {
+    if (target === n.tag || !state.nations[target]?.alive) return fail('Invalid target');
+    if (atWar(state, n.tag, target)) return fail('Already at war');
+    if (state.nations[target].overlord === n.tag) return fail('Release your puppet first');
+    if (hasWarJustification(state, n.tag, target)) return fail('War goal already justified');
+    if (n.politicalPower < BALANCE.justifyWarCost) return fail(`Need ${BALANCE.justifyWarCost} Political Power`);
+    n.politicalPower -= BALANCE.justifyWarCost;
+    justifyWarGoal(state, n.tag, target);
+    return ok(`War goal justified against ${state.nations[target].name} (-${BALANCE.justifyWarCost} PP)`);
+  });
+
 export const declareWarOn = (state: GameState, target: string): CommandResult =>
   withPlayer(state, (n) => {
     if (target === n.tag || !state.nations[target]?.alive) return fail('Invalid target');
     if (atWar(state, n.tag, target)) return fail('Already at war');
     if (state.nations[target].overlord === n.tag) return fail('Release your puppet first');
+    if (n.politicalPower < BALANCE.declareWarCost) return fail(`Need ${BALANCE.declareWarCost} Political Power`);
+    n.politicalPower -= BALANCE.declareWarCost;
     declareWar(state, n.tag, target);
     refreshAllStats(state);
-    return ok();
+    return ok(`War declared (-${BALANCE.declareWarCost} PP)`);
+  });
+
+export const sendDisasterRelief = (state: GameState, disasterId: number): CommandResult =>
+  withPlayer(state, (n) => {
+    const disaster = state.disasters.find((d) => d.id === disasterId && d.nationTag === n.tag);
+    if (!disaster) return fail('No active disaster');
+    if (disaster.relieved) return fail('Relief already deployed');
+    if (n.politicalPower < BALANCE.disasterReliefPpCost) return fail(`Need ${BALANCE.disasterReliefPpCost} Political Power`);
+    const cost = n.stats.gdp * BALANCE.disasterReliefGdpShare;
+    if (!pay(n, cost)) return fail('Not enough money');
+    n.politicalPower -= BALANCE.disasterReliefPpCost;
+    relieveDisaster(state, disaster, n);
+    refreshAllStats(state);
+    return ok('Disaster relief deployed');
   });
 
 export const offerPeace = (state: GameState, target: string, term: PeaceTerm): CommandResult =>

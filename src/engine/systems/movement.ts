@@ -1,7 +1,7 @@
 import { BALANCE } from '../../data/balance';
 import { UNITS } from '../../data/units';
-import { provinceAt } from '../queries';
-import { atWar } from '../relations';
+import { cityEffect, cityOfProvince, provinceAt } from '../queries';
+import { areAllied, atWar } from '../relations';
 import type { GameState, Unit } from '../types';
 import { TILE_LAND } from '../types';
 import { canUnitEnter, tileCost } from './pathfinding';
@@ -27,7 +27,10 @@ export function unitSpeed(state: GameState, unit: Unit): number {
   const health = 0.5 + unit.hp / 200;
   if (def.domain === 'land') {
     if (isEmbarked(state, unit)) return BALANCE.transportSpeed;
-    return def.speed * health * (isSnowy(state, unit.tile) ? 0.6 : 1);
+    const p = provinceAt(state, unit.tile);
+    const city = cityOfProvince(state, p);
+    const railBonus = city && p?.controller && areAllied(state, p.controller, unit.owner) ? 1 + cityEffect(city, 'moveSpeed') : 1;
+    return def.speed * health * railBonus * (isSnowy(state, unit.tile) ? 0.6 : 1);
   }
   return def.speed * health;
 }

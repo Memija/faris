@@ -2,10 +2,11 @@ import { neighbors8, tileDistance, tilesInRadius } from '../../core/grid';
 import { pick, randRange } from '../../core/random';
 import { BALANCE } from '../../data/balance';
 import { BIOMES, BIOME_ORDER } from '../../data/biomes';
+import { DIFFICULTIES } from '../../data/difficulty';
 import { UNITS, type Domain } from '../../data/units';
 import { logEvent } from '../events';
 import { sumModifiers } from '../modifiers';
-import { cityOfProvince, provinceAt } from '../queries';
+import { cityEffect, cityOfProvince, provinceAt } from '../queries';
 import { areAllied, atWar } from '../relations';
 import type { GameState, Unit } from '../types';
 import { isEmbarked, rebuildUnitIndex } from './movement';
@@ -13,10 +14,13 @@ import { isSnowy } from './seasons';
 
 const targetDomain = (state: GameState, u: Unit): Domain => (isEmbarked(state, u) ? 'sea' : UNITS[u.type].domain);
 
+const difficultyCombat = (state: GameState, owner: string) =>
+  owner === state.player ? DIFFICULTIES[state.difficulty].playerCombat : DIFFICULTIES[state.difficulty].aiCombat;
+
 function defenseOf(state: GameState, target: Unit): number {
   const def = UNITS[target.type];
   const nation = state.nations[target.owner];
-  let value = def.defense * (1 + (nation ? sumModifiers(nation, def.defenseModifiers) : 0));
+  let value = def.defense * (1 + (nation ? sumModifiers(nation, def.defenseModifiers) : 0)) * difficultyCombat(state, target.owner);
   if (isEmbarked(state, target)) return value * BALANCE.embarkedDefenseFactor;
   if (def.domain === 'land') {
     value *= 1 + BIOMES[BIOME_ORDER[state.world.biome[target.tile]]].defense;
@@ -30,34 +34,45 @@ function defenseOf(state: GameState, target: Unit): number {
 function attackOf(state: GameState, attacker: Unit): number {
   const def = UNITS[attacker.type];
   const nation = state.nations[attacker.owner];
-  return def.attack * (1 + (nation ? sumModifiers(nation, def.attackModifiers) : 0)) * (0.5 + attacker.hp / 200) * (1 + attacker.experience / 200);
+  return (
+    def.attack *
+    (1 + (nation ? sumModifiers(nation, def.attackModifiers) : 0)) *
+    difficultyCombat(state, attacker.owner) *
+    (0.5 + attacker.hp / 200) *
+    (1 + attacker.experience / 200)
+  );
 }
 
 function tilesInRange(tile: number, range: number): number[] {
   return range <= 1 ? [tile, ...neighbors8(tile)] : tilesInRadius(tile, range);
 }
 
-/** Tiles of friendly airbases and carriers per nation (for aircraft range). */
-function airbaseTiles(state: GameState): Map<string, number[]> {
-  const result = new Map<string, number[]>();
-  const add = (tag: string, tile: number) => {
+export interface AirbaseSite {
+  tile: number;
+  rangeBonus: number;
+}
+
+/** Tiles of friendly airports and carriers per nation (for aircraft range). */
+function airbaseTiles(state: GameState): Map<string, AirbaseSite[]> {
+  const result = new Map<string, AirbaseSite[]>();
+  const add = (tag: string, tile: number, rangeBonus: number) => {
     const list = result.get(tag) ?? [];
-    list.push(tile);
+    list.push({ tile, rangeBonus });
     result.set(tag, list);
   };
   for (const city of state.cities) {
     const controller = state.provinces[city.province].controller;
-    if (controller && (city.buildings.airbase ?? 0) > 0) add(controller, city.tile);
+    if (controller && (city.buildings.airbase ?? 0) > 0) add(controller, city.tile, cityEffect(city, 'airRange'));
   }
-  for (const u of state.units) if (UNITS[u.type].isAirbase) add(u.owner, u.tile);
+  for (const u of state.units) if (UNITS[u.type].isAirbase) add(u.owner, u.tile, 2);
   return result;
 }
 
-export function inAirRange(state: GameState, unit: Unit, bases: Map<string, number[]>, tile = unit.tile): boolean {
+export function inAirRange(state: GameState, unit: Unit, bases: Map<string, AirbaseSite[]>, tile = unit.tile): boolean {
   const range = UNITS[unit.type].airRange ?? Infinity;
-  for (const [tag, tiles] of bases) {
+  for (const [tag, sites] of bases) {
     if (!areAllied(state, tag, unit.owner)) continue;
-    if (tiles.some((t) => tileDistance(t, tile) <= range)) return true;
+    if (sites.some((s) => tileDistance(s.tile, tile) <= range + s.rangeBonus)) return true;
   }
   return false;
 }

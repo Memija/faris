@@ -120,6 +120,10 @@
   color: var(--nuke);
   font-weight: 700;
 }
+.disaster {
+  color: #ffb14a;
+  font-weight: 600;
+}
 .info {
   color: var(--text);
 }
@@ -147,6 +151,25 @@
   display: flex;
   gap: 10px;
   align-items: center;
+}
+
+.moveHint {
+  position: absolute;
+  top: calc(var(--topbar-h) + 14px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 7px 14px;
+  border-radius: 20px;
+  background: rgba(16, 28, 44, 0.92);
+  border: 1px solid var(--accent);
+  box-shadow: var(--shadow);
+  z-index: 6;
+  font-weight: 600;
+  font-size: 13px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  white-space: nowrap;
 }
 
 .toast {

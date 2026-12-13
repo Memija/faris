@@ -1,4 +1,3 @@
-import { GOVERNMENT_LIST } from './governments';
 import type { GovernmentId } from './types';
 
 /**
@@ -53,17 +52,5 @@ const BASE_DECISIONS: readonly DecisionDef[] = [
   { id: 'hold_elections', name: 'Hold Elections', icon: '🗳️', category: 'government', cooldownDays: 730, description: 'Let the people decide. Results vary.', effects: { stabilityRange: [-6, 12] }, requires: { governments: ['democracy', 'constitutional_monarchy'] } },
 ];
 
-/** Regime change decisions are generated from the government list (DRY). */
-const REGIME_CHANGES: readonly DecisionDef[] = GOVERNMENT_LIST.map((gov) => ({
-  id: `become_${gov.id}`,
-  name: `Become: ${gov.name}`,
-  icon: gov.icon,
-  category: 'government',
-  cooldownDays: 1825,
-  description: 'Overthrow the current system. Massive instability – may cause civil war!',
-  effects: { setGovernment: gov.id, stability: -28 },
-  requires: { notGovernment: gov.id },
-}));
-
-export const DECISIONS: readonly DecisionDef[] = [...BASE_DECISIONS, ...REGIME_CHANGES];
+export const DECISIONS: readonly DecisionDef[] = BASE_DECISIONS;
 export const DECISION_BY_ID = Object.fromEntries(DECISIONS.map((d) => [d.id, d])) as Record<string, DecisionDef>;

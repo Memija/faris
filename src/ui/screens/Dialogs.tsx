@@ -65,14 +65,15 @@ export function HelpDialog() {
     <Modal>
       <Panel title="❓ How to play" onClose={() => uiStore.set({ showHelp: false })}>
         <ul className={s.help}>
-          <li><kbd>Left drag</kbd> pan the map · <kbd>Wheel</kbd> zoom (zoom far in to see cities, people, police and animals)</li>
-          <li><kbd>Click</kbd> a province/city to inspect it · click your city to build, recruit and upgrade its tier</li>
-          <li><kbd>Click</kbd> your units to select · <kbd>Shift</kbd>+drag box-select · <kbd>Right click</kbd> move / attack</li>
-          <li>Moving land units into enemy land captures it. Units that enter the sea become transport ships.</li>
+          <li><kbd>Left drag</kbd> pan the map · <kbd>Wheel</kbd> zoom in to see 3D buildings, train rails, cities, people, cops and wildlife</li>
+          <li><kbd>Click</kbd> a province/city to build &amp; upgrade <b>Train Railways, Airports, Naval Docks</b> and city tiers</li>
+          <li><kbd>Click</kbd> your 3D units to select them, then <kbd>Click</kbd> anywhere on the map (or <kbd>Right click</kbd>) to move or attack · <kbd>Shift</kbd>+drag box-select</li>
+          <li>Land units crossing water turn into 3D transport ships. Build Train Railways to speed up troop movement across your cities!</li>
+          <li><b>Political Power (PP):</b> gained continuously every day. Justifying a war costs <b>50 PP</b> (avoids stability loss) and declaring war costs <b>25 PP</b>.</li>
+          <li><b>Political Party:</b> choose Democracy, Communism, or Fascism when picking a country or anytime in the Politics tab.</li>
+          <li><b>Disasters:</b> natural disasters (earthquakes, volcanoes, hurricanes, tsunamis, wildfires, blizzards) and man-made crises (meltdowns, blackouts, crashes, epidemics) can strike — deploy Emergency Relief from Politics or the affected province!</li>
           <li><kbd>Space</kbd> pause · <kbd>1</kbd>–<kbd>5</kbd> game speed · <kbd>Esc</kbd> clear selection</li>
           <li>Occupy all of an enemy's cities to force them to accept annexation or puppeting.</li>
-          <li>High taxes, unpopular laws, unjustified wars and nukes reduce stability. Below 22% civil war can break out.</li>
-          <li>Control the right cities to form historic nations (e.g. Germany → German Empire) in the Politics tab.</li>
         </ul>
       </Panel>
     </Modal>

@@ -6,7 +6,7 @@ import type { Nation, NationStats } from './types';
 
 export const emptyStats = (): NationStats => ({
   gdp: 0, population: 0, provinces: 0, ownedProvinces: 0, occupiedProvinces: 0, cities: 0, gdpGrowth: 0, income: 0,
-  civilianSpending: 0, militaryUpkeep: 0, interest: 0, tribute: 0, researchPerDay: 0, manpowerCap: 0, stabilityTarget: 50,
+  civilianSpending: 0, militaryUpkeep: 0, interest: 0, tribute: 0, researchPerDay: 0, politicalPowerPerDay: BALANCE.politicalPowerBasePerDay, manpowerCap: 0, stabilityTarget: 50,
   unitCount: 0, avgCrime: 0,
 });
 
@@ -33,6 +33,7 @@ export function newNation(p: NewNationParams): Nation {
     alive: true,
     money: 0,
     debt: 0,
+    politicalPower: BALANCE.startingPoliticalPower,
     manpower: 0,
     stability: p.stability,
     warSupport: 50,
@@ -50,6 +51,7 @@ export function newNation(p: NewNationParams): Nation {
     overlord: p.overlord ?? null,
     alliance: null,
     opinion: {},
+    justifications: {},
     decisionCooldowns: {},
     capitalCity: null,
     formable: null,

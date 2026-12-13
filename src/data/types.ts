@@ -33,6 +33,7 @@ export type ModifierKey =
   | 'populationGrowth' // additive, percentage points per year
   | 'inflation' // additive, percentage points per year
   | 'civilianSpending' // additive share of GDP spent on civilian budget
+  | 'politicalPower' // additive political power per day
   | 'missileRange' // additive tiles
   | 'nukeYield'; // additive radius in tiles
 
